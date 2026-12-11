@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HCM API test coverage</title>
+<meta name="claude:search" content="A coverage chart of the API services exercised by an HCM API automation test suite, with every endpoint each service's tests call. A bar chart ranks services by endpoint count, a matrix shows which operations (create, search, update, delete, bulk) each service covers, and a filterable list gives the full endpoint paths. Reads like a transit timetable or a test coverage report.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400;62..125,600;112,800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a clinical reference sheet for QA engineers; exact, quiet, scannable.
+   IDEA: a Swiss railway timetable: each service is a line, each endpoint a stop.
+   PICTURE: ranked endpoint bars per service beside an operation coverage matrix.
+   COLOUR and TYPE: white, black, signal red for the leading line, one grey; Archivo wide for numerals.
+   LAYOUT: strict left edge, thick top rule, hanging numerals, full list below with a filter. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--grey:light-dark(#8a8a8a,#8f8f8f);--line:light-dark(#e3e3e3,#2a2a2a);--red:#e4002b;--soft:light-dark(#f4f4f4,#1a1a1a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+header.band{border-top:10px solid var(--ink);padding-bottom:12px}
+h1{font-size:clamp(30px,4.6vw,48px);line-height:1.05;font-weight:800;font-stretch:112%;margin:0 0 14px;text-wrap:balance;max-width:22ch}
+h2{font-size:22px;font-weight:800;font-stretch:112%;margin:0 0 6px}
+.lede{max-width:68ch;margin:0;color:var(--ink)}
+.muted{color:var(--grey);font-size:14px}
+.kpis{display:flex;flex-wrap:wrap;gap:12px 40px;margin:26px 0 0;padding-top:14px;border-top:2px solid var(--ink)}
+.kpi b{display:block;font-size:clamp(34px,5vw,52px);font-weight:800;font-stretch:112%;line-height:1}
+.kpi span{font-size:14px;color:var(--grey)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:48px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.bars{margin-top:14px}
+.bar{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.6em;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line);font-size:15px}
+.bar .t{height:14px;background:var(--soft)}
+.bar .t i{display:block;height:100%;background:var(--ink)}
+.bar.top .t i{background:var(--red)}
+.bar .n{text-align:right;font-weight:800;font-stretch:112%;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:left}
+thead th{font-weight:600;border-bottom:2px solid var(--ink);white-space:nowrap;font-size:13px}
+.mx td.c{text-align:center;width:3.4em}
+.dot{display:inline-grid;place-items:center;width:26px;height:26px;background:var(--ink);color:var(--bg);font-weight:800;font-size:13px}
+.dot.r{background:var(--red);color:#fff}
+.gap{color:var(--line);font-size:18px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:13px;color:var(--grey)}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0 8px}
+input[type=search]{font:16px Archivo,sans-serif;padding:10px 12px;min-height:44px;width:min(100%,340px);border:2px solid var(--ink);background:var(--bg);color:var(--ink)}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+button{font:600 14px Archivo,sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.svc{border-top:4px solid var(--ink);padding:18px 0 26px;display:grid;grid-template-columns:12em minmax(0,1fr);gap:8px 32px}
+@media(max-width:700px){.svc{grid-template-columns:minmax(0,1fr)}}
+.svc h3{font-size:20px;font-weight:800;font-stretch:112%;margin:0;line-height:1.15}
+.svc .big{font-size:44px;font-weight:800;font-stretch:112%;line-height:1;margin-top:8px}
+.svc .meta{font-size:13px;color:var(--grey);margin-top:6px}
+.res{margin:0 0 14px}
+.res h4{margin:0 0 4px;font-size:14px;font-weight:600}
+.res h4 code{font-weight:400;color:var(--grey)}
+.eps{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none}
+.eps li{font:13px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;padding:5px 8px;background:var(--soft);overflow-wrap:anywhere}
+.eps li.k-bulk{border-left:3px solid var(--red)}
+.note{font-size:13px;color:var(--grey);margin:4px 0 0}
+code{overflow-wrap:anywhere;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+.empty{padding:20px 0;color:var(--grey)}
+footer.band{font-size:13px;color:var(--grey);border-top:2px solid var(--ink)}
+@media(max-width:600px){table{font-size:13px}.bar{grid-template-columns:7.5em minmax(0,1fr) 2.2em;font-size:14px}.mx td.c{width:auto}.dot{width:22px;height:22px;font-size:12px}}
+@media(prefers-reduced-motion:no-preference){.bar .t i{transition:width .6s ease-out}}
+</style></head><body>
+
+<header class="band">
+  <h1>Project service carries 38 of the suite's 131 endpoint calls</h1>
+  <p class="lede">Every API service the automation suite tests, with the endpoints each suite calls. Paths were read from <code>tests/</code> and the helpers in <code>utils/</code>; service prefixes set in <code>.env</code> are shown as placeholders.</p>
+  <div class="kpis" id="kpis"></div>
+</header>
+
+<section class="band grid" aria-label="Coverage charts">
+  <div>
+    <h2>Endpoints per service</h2>
+    <p class="muted">Number of distinct endpoints each test suite calls</p>
+    <div class="bars" id="bars"></div>
+  </div>
+  <div>
+    <h2>Operations covered</h2>
+    <p class="muted">Endpoints per operation type; a dash means no endpoint of that kind is tested</p>
+    <div class="scroll"><table class="mx" id="mx"></table></div>
+    <div class="legend"><span>Search includes <code>_get</code> and file URL lookups</span><span>Create includes <code>_upsert</code></span><span>Other: login token, file upload, Excel generate and validate</span></div>
+  </div>
+</section>
+
+<section class="band" aria-label="Endpoint list">
+  <h2>All endpoints by service</h2>
+  <p class="muted">Placeholders: <code>{project}</code> = SERVICE_PROJECT (health-project), <code>{individual}</code> = SERVICE_INDIVIDUAL (health-individual), <code>{hrms}</code> = SERVICE_HRMS (health-hrms), <code>{pgr}</code> = SERVICE_PGR (health-pgr-services), <code>{mdms}</code> = SERVICE_MDMS (egov-mdms-service), from the current <code>.env</code>. Red edge marks a bulk endpoint.</p>
+  <div class="tools">
+    <label for="q" class="muted">Filter</label>
+    <input type="search" id="q" placeholder="Service or path, e.g. bulk, _search, stock" autocomplete="off">
+    <button type="button" id="bulkOnly" aria-pressed="false">Bulk only</button>
+  </div>
+  <div id="list"></div>
+</section>
+
+<footer class="band">Source: static read of the repository on 11 Dec 2026 (branch fix-task-refused-resources). Test counts are <code>def test_</code> functions per file; parametrised cases are counted once. Login and console suites reuse some endpoints of other services, so the total counts calls per suite, not unique paths.</footer>
+
+<script>
+{
+const CRUDB=['_create','_search','_update','_delete','bulk/_create','bulk/_update','bulk/_delete'];
+const CRUD=['_create','_search','_update','_delete'];
+const S=[
+ {name:'Project',file:'test_project_service.py',tests:51,res:[
+  ['Project','/{project}/v1',['_create','_search','_update']],
+  ['Project staff','/{project}/staff/v1',CRUDB],
+  ['Project facility','/{project}/facility/v1',CRUDB],
+  ['Project beneficiary','/{project}/beneficiary/v1',CRUDB],
+  ['Project task','/{project}/task/v1',CRUDB],
+  ['Project resource','/{project}/resource/v1',CRUDB]]},
+ {name:'Household',file:'test_household_service.py',tests:20,res:[
+  ['Household','/household/v1',CRUDB],
+  ['Household member','/household/member/v1',CRUDB]]},
+ {name:'Referral management',file:'test_referralmanagement_service.py',tests:18,res:[
+  ['Referral','/referralmanagement/v1',CRUDB],
+  ['HF referral','/referralmanagement/hf-referral/v1',CRUDB]],
+  note:'A negative test also calls /{project}/referralmanagement/v1/_create and expects 401.'},
+ {name:'Stock',file:'test_stock_service.py',tests:19,res:[
+  ['Stock','/stock/v1',CRUD],
+  ['Stock reconciliation','/stock/reconciliation/v1',CRUD]]},
+ {name:'Individual',file:'test_individual_service.py',tests:9,res:[['Individual','/{individual}/v1',CRUDB]]},
+ {name:'Facility',file:'test_facility_service.py',tests:9,res:[['Facility','/facility/v1',CRUDB]]},
+ {name:'Product',file:'test_product_service.py',tests:11,res:[
+  ['Product','/product/v1',['_create','_search','_update']],
+  ['Product variant','/product/variant/v1',['_create','_search','_update']]]},
+ {name:'MDMS',file:'test_mdms_service.py',tests:12,res:[
+  ['Schema','/{mdms}/schema/v1',['_create','_search']],
+  ['Data (v2)','/{mdms}/v2',['_create/{schemaCode}','_search']]]},
+ {name:'HRMS',file:'test_hrms_service.py',tests:5,res:[['Employees','/{hrms}/employees',['_create','_search','_update']]]},
+ {name:'PGR',file:'test_pgr_service.py',tests:5,res:[['Complaint request','/{pgr}/v2/request',['_create','_search','_update']]],
+  note:'Setup also calls HRMS create/search, MDMS v2 search and the OAuth token endpoint.'},
+ {name:'Localization',file:'test_localization_service.py',tests:4,res:[['Messages','/localization/messages/v1',['_upsert','_search']]]},
+ {name:'Boundary',file:'test_boundary_service.py',tests:3,res:[['Boundary relationships','/boundary-service/boundary-relationships',['_search']]]},
+ {name:'Login flow',file:'test_login_flow.py',tests:20,res:[
+  ['User','/user',['oauth/token','_search']],
+  ['Access control','/access/v1/actions/mdms',['_get']],
+  ['MDMS v2','/mdms-v2/v1',['_search']],
+  ['Localization','/localization/messages/v1',['_search']]]},
+ {name:'Console campaign',file:'tests/console/ (7 files)',tests:32,res:[
+  ['Project factory','/project-factory/v1/project-type',['create','search','update']],
+  ['Excel ingestion','/excel-ingestion/v1/data',['generate/_init','generate/_search','process/_validation','process/_search']],
+  ['Filestore','/filestore/v1/files',['(upload)','url']],
+  ['Boundary','/boundary-service',['boundary-hierarchy-definition/_search','boundary-relationships/_search']],
+  ['Project','/project/v1',['_search']],
+  ['Project facility','/project/facility/v1',['_search']],
+  ['Project staff','/project/staff/v1',['_search']],
+  ['MDMS v2','/{mdms}/v2',['_search','_create/{schemaCode}','_update/{schemaCode}']],
+  ['Localization','/localization/messages/v1',['_upsert','_search']]],
+  note:'Covers draft, boundary selection, delivery rules, app configuration, template upload, search and end-to-end campaign creation.'}
+];
+const kind=op=>{
+  if(op.startsWith('bulk/_create'))return 'Bulk create';
+  if(op.startsWith('bulk/_update'))return 'Bulk update';
+  if(op.startsWith('bulk/_delete'))return 'Bulk delete';
+  if(/^(_create|create|_upsert)/.test(op))return 'Create';
+  if(/(_search|search|_get|^url)$/.test(op))return 'Search';
+  if(/^(_update|update)/.test(op))return 'Update';
+  if(op==='_delete')return 'Delete';
+  return 'Other';
+};
+const COLS=['Create','Search','Update','Delete','Bulk create','Bulk update','Bulk delete','Other'];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const path=(b,op)=>op==='(upload)'?b+'  (multipart upload)':b+'/'+op;
+S.forEach(s=>{s.count=s.res.reduce((a,r)=>a+r[2].length,0);s.k={};COLS.forEach(c=>s.k[c]=0);s.res.forEach(r=>r[2].forEach(o=>s.k[kind(o)]++))});
+const total=S.reduce((a,s)=>a+s.count,0),tests=S.reduce((a,s)=>a+s.tests,0);
+const bulk=S.reduce((a,s)=>a+s.k['Bulk create']+s.k['Bulk update']+s.k['Bulk delete'],0);
+document.getElementById('kpis').innerHTML=[[S.length,'test suites'],[total,'endpoint calls'],[bulk,'bulk endpoints'],[tests,'test functions']]
+ .map(([v,l])=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
+const sorted=[...S].sort((a,b)=>b.count-a.count),max=sorted[0].count;
+const bars=document.getElementById('bars');
+bars.innerHTML=sorted.map((s,i)=>`<div class="bar${i?'':' top'}"><span>${esc(s.name)}</span><span class="t"><i style="width:0" data-w="${(s.count/max*100).toFixed(1)}"></i></span><span class="n">${s.count}</span></div>`).join('');
+requestAnimationFrame(()=>requestAnimationFrame(()=>bars.querySelectorAll('i').forEach(i=>i.style.width=i.dataset.w+'%')));
+document.getElementById('mx').innerHTML=`<thead><tr><th>Service</th>${COLS.map(c=>`<th style="text-align:center">${c.replace(' ','<br>')}</th>`).join('')}</tr></thead><tbody>`+
+ sorted.map(s=>`<tr><td>${esc(s.name)}</td>${COLS.map(c=>`<td class="c">${s.k[c]?`<span class="dot${c.startsWith('Bulk')?' r':''}">${s.k[c]}</span>`:'<span class="gap" aria-label="none">–</span>'}</td>`).join('')}</tr>`).join('')+'</tbody>';
+const list=document.getElementById('list'),q=document.getElementById('q'),bb=document.getElementById('bulkOnly');
+const render=()=>{
+  const t=q.value.trim().toLowerCase(),bo=bb.getAttribute('aria-pressed')==='true';
+  const html=sorted.map(s=>{
+    const res=s.res.map(([n,b,ops])=>{
+      const eps=ops.filter(o=>(!bo||o.startsWith('bulk/'))&&(!t||(s.name+' '+n+' '+path(b,o)).toLowerCase().includes(t)));
+      return eps.length?`<div class="res"><h4>${esc(n)} <code>${esc(b)}</code></h4><ul class="eps">${eps.map(o=>`<li class="${o.startsWith('bulk/')?'k-bulk':''}">${esc(path(b,o))}</li>`).join('')}</ul></div>`:'';
+    }).join('');
+    return res?`<article class="svc"><div><h3>${esc(s.name)}</h3><div class="big">${s.count}</div><div class="meta">endpoints · ${s.tests} tests<br><code>${esc(s.file)}</code></div></div><div>${res}${s.note&&!t&&!bo?`<p class="note">${esc(s.note)}</p>`:''}</div></article>`:'';
+  }).join('');
+  list.innerHTML=html||'<p class="empty">No endpoint matches this filter.</p>';
+};
+q.addEventListener('input',render);
+bb.addEventListener('click',()=>{bb.setAttribute('aria-pressed',bb.getAttribute('aria-pressed')==='true'?'false':'true');render()});
+render();
+}
+</script>
+</body></html>

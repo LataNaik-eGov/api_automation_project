@@ -2323,6 +2323,20 @@ def update_project_beneficiary(token, client, beneficiary_data, new_tag):
     return response
 
 
+# Task statuses for which nothing was delivered. The project service rejects a
+# task in one of these statuses that still lists resources (TASK_NOT_ALLOWED:
+# "resources can not be provided when BENEFICIARY_REFUSED"). The bulk endpoint
+# still returns 202 and then drops the update, so the status never changes.
+STATUSES_WITHOUT_RESOURCES = {"BENEFICIARY_REFUSED"}
+
+
+def task_resources_for_status(task_data, status):
+    """The resources to send when moving a task to ``status``."""
+    if status in STATUSES_WITHOUT_RESOURCES:
+        return []
+    return task_data.get("resources", [])
+
+
 def update_project_task(token, client, task_data, new_status):
     """
     Update a project task's status.
@@ -2343,7 +2357,7 @@ def update_project_task(token, client, task_data, new_status):
     payload["Task"]["projectId"] = task_data["projectId"]
     payload["Task"]["projectBeneficiaryId"] = task_data["projectBeneficiaryId"]
     payload["Task"]["projectBeneficiaryClientReferenceId"] = task_data.get("projectBeneficiaryClientReferenceId")
-    payload["Task"]["resources"] = task_data.get("resources", [])
+    payload["Task"]["resources"] = task_resources_for_status(task_data, new_status)
     payload["Task"]["address"] = task_data.get("address")
     payload["Task"]["status"] = new_status
     payload["RequestInfo"] = get_request_info(token)
@@ -3073,7 +3087,7 @@ def update_project_task_bulk(token, client, task_data, new_status):
     payload["Tasks"][0]["projectId"] = task_data["projectId"]
     payload["Tasks"][0]["projectBeneficiaryId"] = task_data["projectBeneficiaryId"]
     payload["Tasks"][0]["projectBeneficiaryClientReferenceId"] = task_data.get("projectBeneficiaryClientReferenceId")
-    payload["Tasks"][0]["resources"] = task_data.get("resources", [])
+    payload["Tasks"][0]["resources"] = task_resources_for_status(task_data, new_status)
     payload["Tasks"][0]["address"] = task_data.get("address")
     payload["Tasks"][0]["status"] = new_status
     payload["Tasks"][0]["isDeleted"] = False

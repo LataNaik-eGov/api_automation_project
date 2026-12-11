@@ -38,3 +38,4 @@ coverage.xml
 .pytest_cache/
 .tox/
 .coverage
+allure-report/
