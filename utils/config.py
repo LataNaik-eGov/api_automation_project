@@ -53,6 +53,7 @@ SERVICE_PROJECT_FACILITY = os.getenv("SERVICE_PROJECT_FACILITY", "/project/facil
 SERVICE_PROJECT_STAFF = os.getenv("SERVICE_PROJECT_STAFF", "/project/staff/v1")
 SERVICE_BOUNDARY = os.getenv("SERVICE_BOUNDARY", "/boundary-service")
 SERVICE_LOCALIZATION = os.getenv("SERVICE_LOCALIZATION", "/localization")
+SERVICE_BENEFICIARY_IDGEN = os.getenv("SERVICE_BENEFICIARY_IDGEN", "/beneficiary-idgen/id/id_pool")
 
 # Campaign context. Falls back to the boundary config already used by the
 # service-level suites so a single .env drives both.

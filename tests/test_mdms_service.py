@@ -5,7 +5,7 @@ from utils.data_loader import load_payload
 from utils.auth import get_auth_token
 from utils.request_info import get_request_info
 from utils.search_helpers import extract_id_from_file
-from utils.config import mdms, tenantId, invalidTenantId
+from utils.config import SERVICE_MDMS_V2_SEARCH, mdms, tenantId, invalidTenantId
 
 
 # --- Test functions ---
@@ -226,11 +226,8 @@ def test_search_schema_definition_with_invalid_tenant_id():
     url = f"/{mdms}/schema/v1/_search"
     response = client.post(url, payload)
 
-    # API does not validate tenantId on search - accepts any value and returns empty results
-    assert response.status_code in [200, 202], f"Unexpected status code: {response.status_code}"
-    schemas = response.json().get("SchemaDefinitions", [])
-    assert len(schemas) == 0, f"Expected empty results for invalid tenant, got {len(schemas)} schemas"
-    print(f"Search returned empty results for invalid tenantId as expected (status: {response.status_code})")
+    schemas = assert_no_data_for_invalid_tenant(response, "SchemaDefinitions")
+    assert not schemas
 
 
 @pytest.mark.negative
@@ -250,11 +247,24 @@ def test_search_mdms_data_with_invalid_tenant_id():
     url = f"/{mdms}/v2/_search"
     response = client.post(url, payload)
 
-    # API does not validate tenantId on search - accepts any value and returns empty results
-    assert response.status_code in [200, 202], f"Unexpected status code: {response.status_code}"
-    mdms_data = response.json().get("mdms", [])
-    assert len(mdms_data) == 0, f"Expected empty results for invalid tenant, got {len(mdms_data)} records"
-    print(f"Search returned empty results for invalid tenantId as expected (status: {response.status_code})")
+    mdms_data = assert_no_data_for_invalid_tenant(response, "mdms")
+    assert not mdms_data
+
+
+@pytest.mark.positive
+def test_tenant_master_is_resolvable():
+    """LOGIN-03: tenant.tenants (the login page's tenant picker) contains the configured tenant."""
+    token = get_auth_token("user")
+    client = APIClient(token=token)
+
+    response = search_tenants(token, client)
+    assert response.status_code == 200, f"Tenant search failed: {response.text}"
+
+    tenants = response.json().get("MdmsRes", {}).get("tenant", {}).get("tenants", [])
+    assert tenants, "tenant.tenants master is empty"
+    codes = {t.get("code") for t in tenants}
+    assert tenantId in codes, f"Tenant '{tenantId}' missing from master; got {sorted(codes)}"
+    print(f"Tenant master resolved '{tenantId}' among {len(tenants)} tenants")
 
 
 # --- Helper functions ---
@@ -376,3 +386,36 @@ def search_mdms_by_schema(token, client, schema_code):
         raise Exception(f"MDMS Data search failed with status {response.status_code}: {response.text}")
 
     return response.json().get("mdms", [])
+
+
+def assert_no_data_for_invalid_tenant(response, result_key):
+    """MDMS search is open and does not validate tenantId, but environments differ
+    in how an unknown tenant comes back:
+
+    - 200/202 with an empty result list (single-instance setups), or
+    - 400 with an Errors list, e.g. QUERY_EXECUTION_ERROR on central-instance
+      setups (health-demo), where the tenant prefix selects a DB schema that
+      does not exist.
+
+    Either way no data may be returned. Returns the (empty) result list.
+    """
+    body = response.json()
+    if response.status_code in (200, 202):
+        results = body.get(result_key) or []
+        assert not results, f"Expected no {result_key} for invalid tenant, got {len(results)}"
+        print(f"Invalid tenantId returned empty {result_key} (status {response.status_code})")
+        return results
+    assert response.status_code == 400, f"Unexpected status {response.status_code}: {response.text}"
+    errors = body.get("Errors") or []
+    assert errors, f"400 without an Errors list: {response.text}"
+    assert not body.get(result_key), f"400 response still carried {result_key}: {response.text}"
+    print(f"Invalid tenantId rejected with 400 {[e.get('code') for e in errors]}")
+    return []
+
+
+def search_tenants(token, client):
+    """MDMS v1 search for tenant.tenants, as the workbench login page calls it."""
+    payload = load_payload("mdms", "search_tenants.json")
+    payload["RequestInfo"] = get_request_info(token)
+    payload["MdmsCriteria"]["tenantId"] = tenantId
+    return client.post(f"{SERVICE_MDMS_V2_SEARCH}?tenantId={tenantId}", payload)

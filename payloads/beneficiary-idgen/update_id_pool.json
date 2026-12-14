@@ -1,0 +1,20 @@
+{
+    "IdRecords": [
+        {
+            "id": "101550239092",
+            "tenantId": "mz",
+            "source": null,
+            "rowVersion": 2,
+            "applicationId": null,
+            "hasErrors": false,
+            "additionalFields": null,
+            "auditDetails": {
+                "createdBy": "",
+                "lastModifiedBy": "",
+                "createdTime": 0,
+                "lastModifiedTime": 0
+            },
+            "status": "ASSIGNED"
+        }
+    ]
+}

@@ -1,0 +1,8 @@
+{
+    "IdDispatchRequest": {
+        "tenantId": "mz",
+        "count": 10,
+        "deviceUuid": "AP3A.240617.008",
+        "deviceInfo": "{\"browser\": \"Chrome\", \"device\": \"Pixel 8\"}"
+    }
+}

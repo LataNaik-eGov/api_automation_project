@@ -10,6 +10,7 @@ from utils.config import (
     tenantId,
     userType,
 )
+from utils.data_loader import load_payload
 
 # Load environment variables from .env file
 load_dotenv(override=True)  # This forces reloading of updated values
@@ -32,18 +33,17 @@ def oauth_token(
     through APIClient: the call is ``application/x-www-form-urlencoded`` and
     carries the OAuth client Basic header rather than a Bearer token.
 
-    Every field is overridable so the login suite's negative tests can vary one
-    at a time; ``auth_header=""`` omits the client header entirely. Returns the
-    raw response so those tests can assert on status as well as body.
+    The form fields come from payloads/user/oauth_token.json. Every field is
+    overridable so the user service's negative tests can vary one at a time;
+    ``auth_header=""`` omits the client header entirely. Returns the raw
+    response so those tests can assert on status as well as body.
     """
-    data = {
-        "username": loginUsername if username is None else username,
-        "password": loginPassword if password is None else password,
-        "grant_type": grant_type,
-        "scope": "read",
-        "tenantId": tenantId if tenant is None else tenant,
-        "userType": userType if user_type is None else user_type,
-    }
+    data = load_payload("user", "oauth_token.json")
+    data["username"] = loginUsername if username is None else username
+    data["password"] = loginPassword if password is None else password
+    data["grant_type"] = grant_type
+    data["tenantId"] = tenantId if tenant is None else tenant
+    data["userType"] = userType if user_type is None else user_type
 
     headers = {
         "accept": "application/json, text/plain, */*",

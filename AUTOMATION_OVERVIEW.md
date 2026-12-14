@@ -41,10 +41,8 @@ Stock.
                           ├─ auth.py           gets an OAuth token (cached per service)
                           ├─ data_loader.py     loads a JSON payload template from payloads/
                           ├─ request_info.py    stamps standard RequestInfo + logged-in user info
-                          ├─ entity_factory.py  fills in dynamic fields (UUIDs, boundary codes, IDs)
                           ├─ api_client.py      sends the HTTP request, attaches the bearer token
-                          └─ crud_helpers.py /
-                             search_helpers.py  shared assert/search/poll logic reused across services
+                          └─ search_helpers.py  shared search/poll logic reused across services
                           │
                           ▼
                   assertions (status code, response body, cross-check via search)

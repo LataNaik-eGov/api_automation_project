@@ -1,0 +1,7 @@
+{
+    "RequestInfo": {},
+    "actionMaster": "{{actionMaster}}",
+    "enabled": true,
+    "roleCodes": [],
+    "tenantId": "{{tenantId}}"
+}

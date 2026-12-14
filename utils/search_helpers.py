@@ -14,6 +14,10 @@ def search_entity(entity_type, token, client, entity_id, payload_file, endpoint,
     if isinstance(payload[top_key], list):
         # For payloads like Projects: [{id: ..., tenantId: ...}]
         payload[top_key][0]["id"] = entity_id
+        # The payload file ships with a fixed tenant; search the configured one,
+        # or the gateway rejects the call for a user with no roles there.
+        if "tenantId" in payload[top_key][0]:
+            payload[top_key][0]["tenantId"] = search_params["tenantId"]
     else:
         # For payloads like Product: {id: [...]}
         payload[top_key]["id"] = [entity_id]
