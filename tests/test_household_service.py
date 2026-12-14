@@ -251,44 +251,27 @@ def test_update_household():
 
 @pytest.mark.positive
 def test_update_household_member():
-    """Test updating a non-head household member to become the head (isHeadOfHousehold: False → True).
-    Creates a household with a head member first, then adds a second non-head member and promotes it."""
+    """Test updating a non-head household member's additionalFields.
+
+    The household service allows exactly one head per household and does not let
+    the head be unassigned, so headship is never changed here; see the
+    test_household_member_head_* negative tests for those rules."""
     token = get_auth_token("user")
     client = APIClient(token=token)
 
-    # Step 1: Create household with a head member
-    print("Creating household...")
-    household_data, household_status = create_household_full(token, client)
-    assert household_status in [200, 202], f"Household creation failed: {household_status}"
-    household_id = household_data["id"]
-    household_client_ref_id = household_data["clientReferenceId"]
-    print(f"Household created with ID: {household_id}")
+    household_id, household_client_ref_id = _household_with_head(token, client)
+    member_data = _add_non_head_member(token, client, household_id, household_client_ref_id)
 
-    print("Creating first individual (head member)...")
-    head_individual_id, head_individual_client_ref_id, _, ind_status = create_individual(token, client)
-    assert ind_status in [200, 202], f"Individual creation failed: {ind_status}"
-    create_household_member_full(token, client, household_id, household_client_ref_id, head_individual_id, head_individual_client_ref_id, is_head=True)
-    print("Head member created.")
-
-    # Step 2: Create a second individual and add as non-head member
-    print("Creating second individual (non-head member)...")
-    individual_id, individual_client_ref_id, _, ind_status2 = create_individual(token, client)
-    assert ind_status2 in [200, 202], f"Second individual creation failed: {ind_status2}"
-
-    member_data, member_status = create_household_member_full(
-        token, client, household_id, household_client_ref_id,
-        individual_id, individual_client_ref_id, is_head=False
-    )
-    assert member_status in [200, 202], f"Non-head member creation failed: {member_status}"
-    print(f"Non-head member created with ID: {member_data['id']}, isHeadOfHousehold: {member_data['isHeadOfHousehold']}")
-
-    # Step 3: Promote non-head member to head (False → True)
-    print("Updating member: setting isHeadOfHousehold to True...")
-    response = update_household_member(token, client, member_data, True)
+    new_fields = _member_additional_fields()
+    print(f"Updating member additionalFields to {new_fields['fields'][0]['value']}...")
+    response = update_household_member(token, client, member_data, False, additional_fields=new_fields)
     assert response.status_code in [200, 202], f"Update failed: {response.text}"
     updated_member = response.json()["HouseholdMember"]
-    assert updated_member["isHeadOfHousehold"] == True, f"Update failed. Expected True, got {updated_member['isHeadOfHousehold']}"
-    print(f"Household Member updated successfully. isHeadOfHousehold is now True")
+    assert updated_member["isHeadOfHousehold"] is False, "Update must not change headship"
+    assert updated_member["additionalFields"]["fields"] == new_fields["fields"], (
+        f"additionalFields not updated. Got {updated_member['additionalFields']}"
+    )
+    print("Household Member additionalFields updated successfully.")
 
 
 @pytest.mark.positive
@@ -443,45 +426,31 @@ def test_create_household_member_bulk():
 
 @pytest.mark.positive
 def test_update_household_member_bulk():
-    """Test bulk updating a non-head household member to become the head (isHeadOfHousehold: False → True).
-    Creates a household with a head member first, then adds a second non-head member and bulk promotes it."""
+    """Test bulk updating a non-head household member's additionalFields.
+
+    Headship is left alone for the same reason as test_update_household_member."""
     token = get_auth_token("user")
     client = APIClient(token=token)
 
-    print("Creating household...")
-    household_data, household_status = create_household_full(token, client)
-    assert household_status in [200, 202], f"Household creation failed with status: {household_status}"
-    household_id = household_data["id"]
-    household_client_ref_id = household_data["clientReferenceId"]
-    print(f"Household created with ID: {household_id}")
+    household_id, household_client_ref_id = _household_with_head(token, client)
+    member_data = _add_non_head_member(token, client, household_id, household_client_ref_id)
 
-    print("Creating first individual (head member)...")
-    head_individual_id, head_individual_client_ref_id, _, head_status = create_individual(token, client)
-    assert head_status in [200, 202], f"Head individual creation failed: {head_status}"
-    create_household_member_full(token, client, household_id, household_client_ref_id, head_individual_id, head_individual_client_ref_id, is_head=True)
-    print("Head member created.")
-
-    print("Creating second individual (non-head member)...")
-    individual_id, individual_client_ref_id, _, individual_status = create_individual(token, client)
-    assert individual_status in [200, 202], f"Individual creation failed with status: {individual_status}"
-    print(f"Individual created with ID: {individual_id}")
-
-    print("Creating non-head household member...")
-    member_data, member_status = create_household_member_full(
-        token, client, household_id, household_client_ref_id, individual_id, individual_client_ref_id, is_head=False
-    )
-    assert member_status in [200, 202], f"Household Member creation failed with status: {member_status}"
-    print(f"Non-head member created with ID: {member_data['id']}, isHeadOfHousehold: {member_data['isHeadOfHousehold']}")
-
-    print("Bulk updating household member isHeadOfHousehold to True...")
-    response = update_household_member_bulk(token, client, member_data, new_is_head=True)
+    new_fields = _member_additional_fields()
+    print(f"Bulk updating member additionalFields to {new_fields['fields'][0]['value']}...")
+    response = update_household_member_bulk(token, client, member_data, new_is_head=False, additional_fields=new_fields)
     assert response.status_code == 202, f"Household Member bulk update failed: {response.text}"
     print("Bulk update accepted with 202")
 
-    members = poll_until_found(lambda: search_household_member_by_client_ref(token, client, member_data["clientReferenceId"]))
-    assert members, f"Household Member not found after bulk update"
-    assert members[0]["isHeadOfHousehold"] == True, f"isHeadOfHousehold not updated. Got {members[0].get('isHeadOfHousehold')}"
-    print("Household Member bulk updated successfully. isHeadOfHousehold verified as True.")
+    expected = new_fields["fields"]
+    members = poll_until_found(
+        lambda: [
+            m for m in search_household_member_by_client_ref(token, client, member_data["clientReferenceId"])
+            if (m.get("additionalFields") or {}).get("fields") == expected
+        ]
+    )
+    assert members, "additionalFields not updated after bulk update"
+    assert members[0]["isHeadOfHousehold"] is False, "Bulk update must not change headship"
+    print("Household Member bulk updated successfully. additionalFields verified.")
 
 
 @pytest.mark.positive
@@ -558,6 +527,106 @@ def create_household(token, client, tenant_id=None):
     return household_id, household_client_reference_id, response.status_code
 
 
+@pytest.mark.negative
+def test_household_member_head_first_member_must_be_head():
+    """A household's first member must be its head (HOUSEHOLD_DOES_NOT_HAVE_A_HEAD)."""
+    token = get_auth_token("user")
+    client = APIClient(token=token)
+
+    household_data, _ = create_household_full(token, client)
+    individual_id, individual_client_ref_id, _, _ = create_individual(token, client)
+    response = _post_household_member(
+        token, client, household_data["id"], household_data["clientReferenceId"],
+        individual_id, individual_client_ref_id, is_head=False,
+    )
+    assert response.status_code == 400, f"Expected 400, got {response.status_code}: {response.text}"
+    assert "HOUSEHOLD_DOES_NOT_HAVE_A_HEAD" in response.text, response.text
+
+
+@pytest.mark.negative
+def test_household_member_head_cannot_add_second_head():
+    """Promoting a second member to head is rejected (HOUSEHOLD_ALREADY_HAS_HEAD)."""
+    token = get_auth_token("user")
+    client = APIClient(token=token)
+
+    household_id, household_client_ref_id = _household_with_head(token, client)
+    member_data = _add_non_head_member(token, client, household_id, household_client_ref_id)
+
+    response = update_household_member(token, client, member_data, True)
+    assert response.status_code == 400, f"Expected 400, got {response.status_code}: {response.text}"
+    assert "HOUSEHOLD_ALREADY_HAS_HEAD" in response.text, response.text
+
+
+@pytest.mark.negative
+def test_household_member_head_cannot_be_unassigned():
+    """The head cannot be demoted to a non-head member (HOUSEHOLD_HEAD_CANNOT_BE_UNASSIGNED)."""
+    token = get_auth_token("user")
+    client = APIClient(token=token)
+
+    household_data, _ = create_household_full(token, client)
+    individual_id, individual_client_ref_id, _, _ = create_individual(token, client)
+    head_member, _ = create_household_member_full(
+        token, client, household_data["id"], household_data["clientReferenceId"],
+        individual_id, individual_client_ref_id, is_head=True,
+    )
+
+    response = update_household_member(token, client, head_member, False)
+    assert response.status_code == 400, f"Expected 400, got {response.status_code}: {response.text}"
+    assert "HOUSEHOLD_HEAD_CANNOT_BE_UNASSIGNED" in response.text, response.text
+
+
+def _member_additional_fields():
+    """A fresh additionalFields object, so an update is observable."""
+    return {
+        "schema": "HouseholdMember",
+        "version": 1,
+        "fields": [{"key": "automationNote", "value": f"updated-{uuid.uuid4().hex[:8]}"}],
+    }
+
+
+def _household_with_head(token, client):
+    """Create a household and its head member. Returns (household_id, household_client_ref_id)."""
+    household_data, household_status = create_household_full(token, client)
+    assert household_status in [200, 202], f"Household creation failed: {household_status}"
+    individual_id, individual_client_ref_id, _, ind_status = create_individual(token, client)
+    assert ind_status in [200, 202], f"Head individual creation failed: {ind_status}"
+    _, head_status = create_household_member_full(
+        token, client, household_data["id"], household_data["clientReferenceId"],
+        individual_id, individual_client_ref_id, is_head=True,
+    )
+    assert head_status in [200, 202], f"Head member creation failed: {head_status}"
+    print(f"Household {household_data['id']} created with a head member.")
+    return household_data["id"], household_data["clientReferenceId"]
+
+
+def _add_non_head_member(token, client, household_id, household_client_ref_id):
+    """Add a second, non-head member to a household that already has a head."""
+    individual_id, individual_client_ref_id, _, ind_status = create_individual(token, client)
+    assert ind_status in [200, 202], f"Individual creation failed: {ind_status}"
+    member_data, member_status = create_household_member_full(
+        token, client, household_id, household_client_ref_id,
+        individual_id, individual_client_ref_id, is_head=False,
+    )
+    assert member_status in [200, 202], f"Non-head member creation failed: {member_status}"
+    print(f"Non-head member created with ID: {member_data['id']}")
+    return member_data
+
+
+def _post_household_member(token, client, household_id, household_client_ref_id,
+                           individual_id, individual_client_ref_id, is_head):
+    """POST a household member and return the raw response, for negative tests."""
+    payload = load_payload("household", "create_householdMember.json")
+    payload["HouseholdMember"]["clientReferenceId"] = str(uuid.uuid4())
+    payload["HouseholdMember"]["householdId"] = household_id
+    payload["HouseholdMember"]["householdClientReferenceId"] = household_client_ref_id
+    payload["HouseholdMember"]["individualId"] = individual_id
+    payload["HouseholdMember"]["individualClientReferenceId"] = individual_client_ref_id
+    payload["HouseholdMember"]["isHeadOfHousehold"] = is_head
+    payload["HouseholdMember"]["tenantId"] = tenantId
+    payload["RequestInfo"] = get_request_info(token)
+    return client.post("/household/member/v1/_create", payload)
+
+
 def create_household_member(token, client, household_id="create", household_client_ref_id="create",
                             individual_id="create", individual_client_ref_id="create", tenant_id=None):
     """
@@ -624,13 +693,14 @@ def update_household(token, client, household_data, new_member_count):
     return response
 
 
-def update_household_member(token, client, member_data, new_is_head):
+def update_household_member(token, client, member_data, new_is_head, additional_fields=None):
     """
-    Update a household member's isHeadOfHousehold status.
+    Update a household member.
 
     Args:
         member_data: Full household member object from search
         new_is_head: New isHeadOfHousehold value to set
+        additional_fields: Optional additionalFields object to send instead of the payload file's
     """
     payload = load_payload("household", "update_householdMember.json")
 
@@ -646,6 +716,8 @@ def update_household_member(token, client, member_data, new_is_head):
     payload["HouseholdMember"]["individualId"] = member_data["individualId"]
     payload["HouseholdMember"]["individualClientReferenceId"] = member_data["individualClientReferenceId"]
     payload["HouseholdMember"]["isHeadOfHousehold"] = new_is_head
+    if additional_fields is not None:
+        payload["HouseholdMember"]["additionalFields"] = additional_fields
     payload["RequestInfo"] = get_request_info(token)
 
     response = client.post("/household/member/v1/_update", payload)
@@ -719,6 +791,7 @@ def create_household_member_full(token, client, household_id, household_client_r
     payload["HouseholdMember"]["individualId"] = individual_id
     payload["HouseholdMember"]["individualClientReferenceId"] = individual_client_ref_id
     payload["HouseholdMember"]["isHeadOfHousehold"] = is_head
+    payload["HouseholdMember"]["tenantId"] = tenantId
     payload["RequestInfo"] = get_request_info(token)
 
     response = client.post("/household/member/v1/_create", payload)
@@ -841,7 +914,7 @@ def create_household_member_bulk(token, client, household_id, household_client_r
     return client_ref_id, response.status_code
 
 
-def update_household_member_bulk(token, client, member_data, new_is_head):
+def update_household_member_bulk(token, client, member_data, new_is_head, additional_fields=None):
     payload = load_payload("household", "update_bulk_householdMember.json")
     payload["RequestInfo"] = get_request_info(token)
     payload["HouseholdMembers"][0]["id"] = member_data["id"]
@@ -856,6 +929,8 @@ def update_household_member_bulk(token, client, member_data, new_is_head):
     payload["HouseholdMembers"][0]["individualClientReferenceId"] = member_data["individualClientReferenceId"]
     payload["HouseholdMembers"][0]["isHeadOfHousehold"] = new_is_head
     payload["HouseholdMembers"][0]["isDeleted"] = False
+    if additional_fields is not None:
+        payload["HouseholdMembers"][0]["additionalFields"] = additional_fields
 
     response = client.post("/household/member/v1/bulk/_update", payload)
     return response

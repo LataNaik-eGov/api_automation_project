@@ -4,7 +4,15 @@ from utils.data_loader import load_payload
 from utils.auth import get_auth_token
 from utils.request_info import get_request_info
 from utils.search_helpers import extract_id_from_file
-from utils.config import tenantId, invalidTenantId
+from utils.config import (
+    SERVICE_LOCALIZATION,
+    invalidTenantId,
+    locale,
+    loginLocalizationModules,
+    loginRequiredLocalizationModules,
+    privacyPolicyModule,
+    tenantId,
+)
 
 
 # --- Test functions ---
@@ -77,6 +85,67 @@ def test_search_localization_with_invalid_tenant_id():
     print(f"Search successful with status: {response.status_code}")
 
 
+@pytest.mark.positive
+def test_localization_bootstrap_bundles():
+    """LOGIN-01: the workbench shell's i18n bundles resolve for the configured locale."""
+    token = get_auth_token("user")
+    client = APIClient(token=token)
+
+    response = search_localization_bundles(token, client, loginLocalizationModules)
+    assert response.status_code == 200, f"Localization search failed: {response.text}"
+
+    messages = response.json().get("messages", [])
+    assert messages, f"No localization messages returned for locale {locale}"
+    locales = {m.get("locale") for m in messages}
+    assert locales == {locale}, f"Bundle returned foreign locales: {locales - {locale}}"
+    print(f"Localization bootstrap returned {len(messages)} messages for {locale}")
+
+
+@pytest.mark.positive
+def test_localization_covers_required_modules():
+    """LOGIN-02: the bundles that carry the login page's labels have content.
+
+    Only LOGIN_REQUIRED_LOCALIZATION_MODULES are asserted; the other modules
+    the shell requests are reported when empty, not failed on.
+    """
+    token = get_auth_token("user")
+    client = APIClient(token=token)
+
+    response = search_localization_bundles(token, client, loginLocalizationModules)
+    assert response.status_code == 200, f"Localization search failed: {response.text}"
+
+    returned = {m.get("module") for m in response.json().get("messages", [])}
+    required = {m.strip() for m in loginRequiredLocalizationModules.split(",") if m.strip()}
+    requested = {m.strip() for m in loginLocalizationModules.split(",") if m.strip()}
+
+    missing_required = required - returned
+    assert not missing_required, (
+        f"Required localization modules returned no messages: {sorted(missing_required)}"
+    )
+    empty_optional = requested - required - returned
+    if empty_optional:
+        print(f"NOTE: optional login bundles are empty on this env: {sorted(empty_optional)}")
+    print(f"All {len(required)} required login localization modules resolved")
+
+
+@pytest.mark.positive
+def test_privacy_policy_content_available():
+    """LOGIN-04: the login page's privacy-policy consent copy is populated.
+
+    The Continue button stays disabled until the policy is accepted, so an
+    empty bundle blocks sign-in.
+    """
+    token = get_auth_token("user")
+    client = APIClient(token=token)
+
+    response = search_localization_bundles(token, client, privacyPolicyModule)
+    assert response.status_code == 200, f"Privacy policy search failed: {response.text}"
+
+    messages = response.json().get("messages", [])
+    assert messages, "Privacy policy localization bundle is empty — consent cannot render"
+    print(f"Privacy policy bundle returned {len(messages)} messages")
+
+
 # --- Helper functions ---
 
 def upsert_localization(token, client):
@@ -105,3 +174,19 @@ def search_localization(token, client, module, locale):
         raise Exception(f"Localization search failed with status {response.status_code}: {response.text}")
 
     return response.json().get("messages", [])
+
+
+def search_localization_bundles(token, client, modules):
+    """Search one or more comma-separated modules for the configured locale.
+
+    Returns the raw response, so callers can assert on status and on which
+    modules came back.
+    """
+    payload = load_payload("localization", "search_localization.json")
+    payload["RequestInfo"] = get_request_info(token)
+
+    url = (
+        f"{SERVICE_LOCALIZATION}/messages/v1/_search"
+        f"?module={modules}&locale={locale}&tenantId={tenantId}"
+    )
+    return client.post(url, payload)

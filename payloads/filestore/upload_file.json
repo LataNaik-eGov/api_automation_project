@@ -1,0 +1,5 @@
+{
+    "tenantId": "{{tenantId}}",
+    "module": "HCM-ADMIN-CONSOLE",
+    "tag": "{{tag}}"
+}

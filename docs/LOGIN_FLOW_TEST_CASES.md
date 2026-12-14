@@ -2,15 +2,23 @@
 
 Target: `https://hcm-demo.digit.org/workbench-ui/employee/user/login`
 Captured: 2026-09-05, from a real browser sign-in with network tracing.
-Automation: `tests/test_login_flow.py` (helpers in `utils/login.py`,
-payloads in `payloads/login/`).
+Automation, split by owning service:
+
+- `tests/test_user_service.py` — LOGIN-10..12, 20..27, 30..33: `/user/oauth/token`
+  and `/user/_search` (payloads in `payloads/user/`).
+- `tests/test_localization_service.py` — LOGIN-01, 02, 04: i18n bundles and
+  privacy-policy copy.
+- `tests/test_mdms_service.py` — LOGIN-03: `tenant.tenants`
+  (payload `payloads/mdms/search_tenants.json`).
+- `tests/test_access_control_service.py` — LOGIN-40..44: role-based actions
+  (payload `payloads/access-control/get_actions.json`).
 
 Run with:
 
 ```bash
-pytest tests/test_login_flow.py -v          # whole flow
-pytest -m login -v                          # same, by marker
-pytest -m "login and negative" -v           # negative paths only
+pytest tests/test_user_service.py tests/test_access_control_service.py -v
+pytest tests/test_localization_service.py -k "bootstrap or required_modules or privacy" -v
+pytest tests/test_mdms_service.py -k tenant_master -v
 ```
 
 ---

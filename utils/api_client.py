@@ -1,5 +1,6 @@
 from utils.auth import get_auth_token
 from utils.config import BASE_URL
+import mimetypes
 import requests
 import time
 import os
@@ -64,12 +65,14 @@ class APIClient:
         response = requests.delete(url, headers=self.headers)
         return self._track("DELETE", url, None, response)
 
-    def upload_file(self, endpoint, file_path, form_fields=None):
+    def upload_file(self, endpoint, file_path, form_fields=None, content_type=None):
         """Multipart upload, as used by the filestore service.
 
         The JSON Content-Type header is deliberately dropped: requests must set
         multipart/form-data itself so it can generate the boundary. Passing the
         class-level headers here yields a 400 from the filestore.
+
+        content_type overrides the type guessed from the file extension.
 
         Returns the raw response; the filestore answers with
         ``{"files": [{"fileStoreId": ..., "tenantId": ...}]}``.
@@ -78,11 +81,12 @@ class APIClient:
         headers = {"Authorization": self.headers["Authorization"]}
 
         filename = os.path.basename(file_path)
-        content_type = (
-            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-            if filename.lower().endswith((".xlsx", ".xlsm"))
-            else "application/octet-stream"
-        )
+        if not content_type:
+            content_type = (
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                if filename.lower().endswith((".xlsx", ".xlsm"))
+                else mimetypes.guess_type(filename)[0] or "application/octet-stream"
+            )
 
         with open(file_path, "rb") as handle:
             files = {"file": (filename, handle, content_type)}

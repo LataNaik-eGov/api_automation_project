@@ -264,29 +264,25 @@ This ensures the root directory is in the Python path for imports.
 
 ## Login Flow Suite
 
-`tests/test_login_flow.py` covers the API sequence behind the workbench sign-in
-page (`/workbench-ui/employee/user/login`), captured from a real browser login.
+The workbench sign-in page (`/workbench-ui/employee/user/login`) drives the API
+sequence below, captured from a real browser login. Each call is tested in the
+suite of the service that owns it:
 
-| Step | Call |
-|------|------|
-| Bootstrap | `POST /localization/messages/v1/_search` (shell i18n bundles) |
-| Bootstrap | `POST /mdms-v2/v1/_search` (`tenant.tenants`) |
-| Bootstrap | `POST /localization/messages/v1/_search` (privacy policy) |
-| Sign-in | `POST /user/oauth/token` (form-encoded) |
-| Post-login | `POST /user/_search` (profile) |
-| Post-login | `POST /access/v1/actions/mdms/_get` (role → home cards) |
-
-24 tests: happy path, credential rejection, user-enumeration resistance,
-missing OAuth client header, unsupported grant types, forged tokens,
-unbounded searches, and fail-closed role checks.
+| Step | Call | Suite |
+|------|------|-------|
+| Bootstrap | `POST /localization/messages/v1/_search` (shell i18n bundles) | `tests/test_localization_service.py` |
+| Bootstrap | `POST /mdms-v2/v1/_search` (`tenant.tenants`) | `tests/test_mdms_service.py` |
+| Bootstrap | `POST /localization/messages/v1/_search` (privacy policy) | `tests/test_localization_service.py` |
+| Sign-in | `POST /user/oauth/token` (form-encoded) | `tests/test_user_service.py` |
+| Post-login | `POST /user/_search` (profile) | `tests/test_user_service.py` |
+| Post-login | `POST /access/v1/actions/mdms/_get` (role → home cards) | `tests/test_access_control_service.py` |
 
 ```bash
-pytest -m login -v                  # whole flow
-pytest -m "login and negative" -v   # negative paths only
+pytest tests/test_user_service.py tests/test_access_control_service.py -v
+pytest tests/test_localization_service.py tests/test_mdms_service.py -v
 ```
 
-Helpers in `utils/login.py`, payloads in `payloads/login/`.
-Test-case register: `docs/LOGIN_FLOW_TEST_CASES.md`.
+Test-case register (LOGIN-xx IDs): `docs/LOGIN_FLOW_TEST_CASES.md`.
 
 ---
 
